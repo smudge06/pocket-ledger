@@ -1,0 +1,977 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pocket Ledger</title>
+<meta name="theme-color" content="#F2F4F8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1220" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pocket Ledger">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{-webkit-text-size-adjust:100%}
+body{margin:0}
+[hidden]{display:none!important}
+img{max-width:100%}
+</style>
+</head>
+<body>
+<style>
+/* Layout: one phone-width column, four views behind a bottom bar with a raised centre + button. Money is the loudest thing on every screen. */
+:root{
+  --bg:#F2F4F8; --surface:#FFFFFF; --surface2:#E7EBF3; --fg:#161B2E; --muted:#5B6479; --line:#DAE0EC;
+  --accent:#3446D4; --accent-fg:#FFFFFF; --accent-soft:#E3E7FB;
+  --good:#0C7F58; --good-soft:#DCF2E8; --warn:#9A6200; --warn-soft:#FAEFD8; --bad:#C0283A; --bad-soft:#FBE4E7;
+  --c1:#6D5BD0; --c2:#0C8F9C; --c3:#D9801A; --c4:#CF3F78; --c5:#4A9A35; --c6:#3A78D6; --c7:#97683A; --c8:#74809A;
+  --shadow:0 1px 2px rgba(22,27,46,.06),0 8px 24px rgba(22,27,46,.07);
+  --font-display:"Bricolage Grotesque","Inter",system-ui,sans-serif;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1220; --surface:#171B2E; --surface2:#20253B; --fg:#ECEFF8; --muted:#9AA3BD; --line:#2A3050;
+  --accent:#93A0FF; --accent-fg:#0F1220; --accent-soft:#252B52;
+  --good:#47D6A0; --good-soft:#12302A; --warn:#F0B14A; --warn-soft:#352A12; --bad:#FF7A86; --bad-soft:#3A1F29;
+  --c1:#A599FF; --c2:#4CCBD6; --c3:#F0A84C; --c4:#F27BA6; --c5:#82D06B; --c6:#78A9F5; --c7:#D0A06E; --c8:#A0AAC2;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1220; --surface:#171B2E; --surface2:#20253B; --fg:#ECEFF8; --muted:#9AA3BD; --line:#2A3050;
+  --accent:#93A0FF; --accent-fg:#0F1220; --accent-soft:#252B52;
+  --good:#47D6A0; --good-soft:#12302A; --warn:#F0B14A; --warn-soft:#352A12; --bad:#FF7A86; --bad-soft:#3A1F29;
+  --c1:#A599FF; --c2:#4CCBD6; --c3:#F0A84C; --c4:#F27BA6; --c5:#82D06B; --c6:#78A9F5; --c7:#D0A06E; --c8:#A0AAC2;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{background:radial-gradient(80% 40% at 50% -10%,var(--accent-soft),transparent 70%) no-repeat,var(--bg);color:var(--fg);font:400 15px/1.45 var(--font-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:8px 120px;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+h1,h2,h3{margin:0;font-family:var(--font-display);letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:18px}
+h3{font-size:15px}
+.ic{width:22px;height:22px;flex:none}
+.num{font-variant-numeric:tabular-nums;font-family:var(--font-display);font-weight:700}
+#app{max-width:520px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;padding:6px 0 14px}
+.top h1{font-size:22px}
+.iconbtn{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--surface);box-shadow:var(--shadow)}
+.view{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border-radius:24px;padding:18px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.view>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) backwards}
+.view>*:nth-child(2){animation-delay:.05s}.view>*:nth-child(3){animation-delay:.1s}.view>*:nth-child(4){animation-delay:.15s}.view>*:nth-child(n+5){animation-delay:.2s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+.item,.pick,.key,.btn,.send,.fab,.iconbtn{transition:transform .15s ease,background-color .2s ease,box-shadow .2s ease}
+.pick:active,.item:active,.btn:active,.send:active{transform:scale(.97)}
+.pick:hover{background:var(--accent-soft)}
+.panel{animation:sheet .38s cubic-bezier(.2,.9,.25,1)}
+@keyframes sheet{from{transform:translateY(60px);opacity:0}}
+.wrap{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.hero{position:relative;overflow:hidden;color:#fff;border-radius:28px;padding:24px 20px 20px;
+  background:radial-gradient(120% 90% at 100% 0%,rgba(165,153,255,.55),transparent 55%),radial-gradient(90% 80% at 0% 100%,rgba(12,143,156,.35),transparent 60%),linear-gradient(145deg,#141A4A 0%,#2A37B8 55%,#4A3FC9 100%);
+  box-shadow:0 18px 40px -12px rgba(42,55,184,.55),inset 0 1px 0 rgba(255,255,255,.22)}
+.hero::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.09) 50%,transparent 60%)}
+.hero>*{position:relative;z-index:1}
+.hero .lbl{opacity:.75;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.hero .big{font-size:48px;line-height:1.05;margin:6px 0 18px;letter-spacing:-.03em}
+.hero .row{display:flex;gap:10px;flex-wrap:wrap}
+.hero .chip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:16px;padding:10px 14px;min-width:0;flex:1 1 130px}
+.hero .chip b{display:block;font-size:16px}
+.hero .chip span{font-size:12px;opacity:.85}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.between{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.meter{height:10px;border-radius:99px;background:var(--surface2);overflow:hidden;margin:10px 0 8px}
+.meter i{display:block;height:100%;border-radius:99px;background:var(--good)}
+.st-warn .meter i{background:var(--warn)} .st-over .meter i{background:var(--bad)}
+.pill{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600}
+.pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.good{background:var(--good-soft);color:var(--good)}
+.banner{border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;font-weight:500}
+.banner.bad{background:var(--bad-soft);color:var(--bad)} .banner.warn{background:var(--warn-soft);color:var(--warn)} .banner.good{background:var(--good-soft);color:var(--good)} .banner.info{background:var(--accent-soft);color:var(--fg)}
+.banner p{margin:2px 0 0;font-weight:400;color:var(--fg)}
+.tabs{display:flex;gap:6px;background:var(--surface2);border-radius:12px;padding:4px}
+.tabs button{flex:1;padding:8px 6px;border-radius:9px;font-weight:600;font-size:13px;color:var(--muted);min-height:36px}
+.tabs button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.list{display:flex;flex-direction:column}
+.item{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);width:100%;text-align:left}
+.item:first-child{border-top:0}
+.dot{width:12px;height:12px;border-radius:50%}
+.item .nm{font-weight:600;overflow-wrap:anywhere}
+.item .sub{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.item .amt{font-family:var(--font-display);font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.item .amt.in{color:var(--good)}
+.share{height:4px;border-radius:4px;background:var(--surface2);margin-top:6px;overflow:hidden}
+.share i{display:block;height:100%;border-radius:4px}
+.txrow{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.txrow:first-child{border-top:0}
+.rm{min-width:44px;min-height:44px;border-radius:10px;color:var(--muted);display:grid;place-items:center;font-size:12px;font-weight:600}
+.rm.ask{color:var(--bad);background:var(--bad-soft)}
+.empty{padding:22px 8px;text-align:center;color:var(--muted)}
+.btn{min-height:46px;padding:0 18px;border-radius:14px;background:var(--accent);color:var(--accent-fg);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.ghost{background:var(--surface2);color:var(--fg)}
+.btn.danger{background:var(--bad-soft);color:var(--bad)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-size:13px;color:var(--muted);font-weight:500}
+input[type=text],input[type=number],input[type=date],input[type=search]{width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;padding:0 14px;border-radius:99px;background:var(--surface2);font-weight:600;font-size:13px}
+.chips button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kpi{background:var(--bg);border-radius:14px;padding:12px}
+.kpi b{display:block;font-size:20px}
+.kpi span{font-size:12px;color:var(--muted)}
+.dayhead{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:12px 0 0;font-weight:600}
+.scroll-x{overflow-x:auto}
+svg text{fill:var(--muted);font-family:var(--font-body)}
+.ring-wrap{display:flex;gap:16px;align-items:center}
+.ring-wrap>div{min-width:0}
+.find{display:flex;flex-direction:column;gap:10px}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid var(--line);
+  padding:8px max(16px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.navin{max-width:520px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 76px 1fr 1fr;align-items:center}
+.navin [data-view]{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--muted);min-height:48px;justify-content:center}
+.navin [aria-current="page"]{color:var(--accent)}
+.fab{width:62px;height:62px;border-radius:50%;background:linear-gradient(145deg,#6B7BFF,#3446D4 60%,#2A37B8);color:#fff;display:grid;place-items:center;margin:-28px auto 0;box-shadow:0 10px 24px -4px rgba(52,70,212,.6),inset 0 1px 0 rgba(255,255,255,.35);border:4px solid var(--bg)}
+.fab:active{transform:scale(.92) rotate(90deg)}
+.fab .ic{width:28px;height:28px;stroke-width:2.4}
+.wrap{position:fixed;inset:0;z-index:50;background:rgba(10,12,24,.55);display:flex;align-items:flex-end;justify-content:center}
+.panel{width:100%;max-width:520px;max-height:94%;overflow:auto;background:var(--surface);border-radius:24px 24px 0 0;
+  padding:14px max(16px,env(safe-area-inset-left,0px)) calc(16px + env(safe-area-inset-bottom,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+.grab{width:42px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface2);padding:4px;border-radius:14px}
+.seg button{min-height:42px;border-radius:11px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.disp{text-align:right;padding:4px 4px 0;min-height:84px}
+.disp .expr{font-size:15px;color:var(--muted);min-height:22px;overflow-wrap:anywhere}
+.disp .res{font-size:44px;line-height:1.15}
+.disp.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;transition:opacity .3s}
+.key{min-height:54px;border-radius:16px;background:var(--bg);font-family:var(--font-display);font-size:22px;font-weight:600;display:grid;place-items:center}
+.key.op{background:var(--accent-soft);color:var(--accent)}
+.key:active{transform:scale(.96)}
+.send{min-height:58px;border-radius:20px;background:linear-gradient(145deg,#4F5FF0,#2A37B8);color:#fff;box-shadow:0 10px 22px -8px rgba(52,70,212,.7),inset 0 1px 0 rgba(255,255,255,.28);font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px;position:relative}
+.rocket{width:26px;height:30px;overflow:visible}
+.flame{transform-origin:12px 20.5px;animation:flick .3s infinite alternate}
+@keyframes flick{from{transform:scaleY(.8)}to{transform:scaleY(1.5)}}
+.launching .keys,.launching .disp{opacity:.25}
+.launching .rocket{animation:fly .7s cubic-bezier(.55,0,.9,.45) forwards}
+@keyframes fly{to{transform:translate(14px,-300px) rotate(10deg);opacity:0}}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.pick{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px;align-items:center;text-align:left;min-height:56px;padding:8px 12px;border-radius:14px;background:var(--bg);font-weight:600}
+.pick small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.pick span{min-width:0;overflow-wrap:anywhere}
+.row{display:flex;gap:8px}
+.row>*{min-width:0}
+.done{text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;padding:8px 0}
+.tick{width:64px;height:64px;border-radius:50%;background:var(--good-soft);color:var(--good);display:grid;place-items:center}
+.tick .ic{width:34px;height:34px;stroke-width:2.6}
+.lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:24px max(16px,env(safe-area-inset-left,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow:auto}
+.lock h2{font-size:24px;text-align:center}
+.dots{display:flex;gap:14px;margin:6px 0}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--muted)}
+.dots i.on{background:var(--accent);border-color:var(--accent)}
+.dots.shake{animation:shake .35s}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:12px}
+.pad .key{min-height:64px;border-radius:50%;background:var(--surface)}
+.lockmsg{min-height:22px;color:var(--bad);font-weight:500;text-align:center}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:80;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:500;max-width:90%;text-align:center;box-shadow:var(--shadow)}
+.payrow{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.split{display:flex;align-items:center;gap:2px;background:var(--surface2);border-radius:99px;padding:2px 4px;font-weight:600;font-size:13px}
+.split .rm{min-width:40px;min-height:40px;font-size:18px;color:var(--fg)}
+.split span{min-width:88px;text-align:center}
+.legend{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.legend:first-child{border-top:0}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div id="lock" class="lock" hidden></div>
+
+<div id="app" hidden>
+  <header class="top">
+    <h1>Pocket Ledger</h1>
+    <button class="iconbtn" data-act="lockNow" aria-label="Lock now"><span id="icLock"></span></button>
+  </header>
+  <section id="v-home" class="view"></section>
+  <section id="v-reports" class="view" hidden></section>
+  <section id="v-insights" class="view" hidden></section>
+  <section id="v-prefs" class="view" hidden></section>
+</div>
+
+<nav class="nav" id="nav" hidden>
+  <div class="navin">
+    <button data-view="home" data-act="view"><span id="icHome"></span>Home</button>
+    <button data-view="reports" data-act="view"><span id="icReports"></span>Reports</button>
+    <button class="fab" data-act="openPlus" aria-label="Add money or spend"><span id="icPlus"></span></button>
+    <button data-view="insights" data-act="view"><span id="icInsights"></span>Insights</button>
+    <button data-view="prefs" data-act="view"><span id="icPrefs"></span>Limits</button>
+  </div>
+</nav>
+
+<div id="sheetPlus" class="wrap" hidden><div class="panel" id="panelPlus" role="dialog" aria-modal="true" aria-label="Add transaction"></div></div>
+<div id="sheetDetail" class="wrap" hidden><div class="panel" id="panelDetail" role="dialog" aria-modal="true" aria-label="Category details"></div></div>
+<div id="toast" role="status" hidden></div>
+
+<script src="lib/jspdf.umd.min.js"></script>
+<script>
+(function(){
+'use strict';
+/*PURE*/
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const r2=n=>Math.round(n*100)/100;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(n<0?'-':'')+'₹'+Math.abs(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+function evalExpr(s){
+  const t=String(s).replace(/[+\-×÷]+$/,'');
+  if(!t) return NaN;
+  const parts=t.split(/([+\-×÷])/).filter(x=>x!=='');
+  const nums=[],ops=[];
+  for(let i=0;i<parts.length;i++){
+    if(i%2===0){const n=parseFloat(parts[i]); if(isNaN(n)) return NaN; nums.push(n);} else ops.push(parts[i]);
+  }
+  const n2=[nums[0]],o2=[];
+  for(let i=0;i<ops.length;i++){
+    if(ops[i]==='×'){n2[n2.length-1]*=nums[i+1];}
+    else if(ops[i]==='÷'){if(nums[i+1]===0) return NaN; n2[n2.length-1]/=nums[i+1];}
+    else{o2.push(ops[i]); n2.push(nums[i+1]);}
+  }
+  let r=n2[0];
+  for(let i=0;i<o2.length;i++) r=o2[i]==='+'?r+n2[i+1]:r-n2[i+1];
+  return r2(r);
+}
+function pressKey(expr,k){
+  const isOp=c=>'+-×÷'.includes(c);
+  const last=expr.slice(-1);
+  const curNum=expr.split(/[+\-×÷]/).pop();
+  if(k==='back') return expr.slice(0,-1);
+  if(k==='clear') return '';
+  if(isOp(k)){ if(!expr) return expr; if(isOp(last)) return expr.slice(0,-1)+k; return expr+k; }
+  if(k==='.'){ if(curNum.includes('.')) return expr; if(curNum==='') return expr+'0.'; return expr+'.'; }
+  if(curNum.length>=10) return expr;
+  if(curNum==='0') return expr.slice(0,-1)+k;
+  return expr+k;
+}
+function daysIn(y,m){return new Date(y,m+1,0).getDate();}
+function levelOf(score){return score>=80?{t:'Excellent',c:'good'}:score>=60?{t:'Good',c:'good'}:score>=40?{t:'Needs work',c:'warn'}:{t:'Overspending',c:'bad'};}
+function scoreOf(limitScore,spent,income){
+  if(limitScore==null) return null;
+  if(income>0){const sv=Math.max(0,Math.min(1,(1-spent/income)/0.3))*100; return Math.round(0.5*limitScore+0.5*sv);}
+  return Math.round(limitScore);
+}
+/*ENDPURE*/
+
+const $=s=>document.querySelector(s);
+const today=()=>ymd(new Date());
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const METH={cash:'Cash',upi:'UPI',card:'Card'};
+const FREQ={daily:'Every day',weekly:'Every week',monthly:'Every month'};
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dparse=d=>{const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd);};
+function dlabel(d){
+  const t=today(); if(d===t) return 'Today';
+  const y=new Date(); y.setDate(y.getDate()-1); if(d===ymd(y)) return 'Yesterday';
+  const x=dparse(d); return DAYS[x.getDay()]+' '+x.getDate()+' '+MONTHS[x.getMonth()];
+}
+const dlong=d=>{const x=dparse(d);return x.getDate()+' '+MONTHS[x.getMonth()]+' '+x.getFullYear();};
+
+const P={
+  home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  reports:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
+  insights:'<path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  prefs:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  back:'<path d="M21 5H9l-6 7 6 7h12z"/><path d="M12 9l5 6M17 9l-5 6"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  warn:'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/>'
+};
+const svg=(n,c)=>'<svg class="ic '+(c||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[n]+'</svg>';
+const ROCKET='<svg class="rocket" viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 1c3 2.5 4.6 6 4.6 10v3.5l2.2 2.6V19l-3.6-1H8.8l-3.6 1v-1.9L7.4 14.5V11C7.4 7 9 3.5 12 1z"/><circle cx="12" cy="9.5" r="1.9" fill="var(--accent)"/><path class="flame" fill="#FFB020" d="M10.2 19.5c0 1.4.7 2.8 1.8 4 1.1-1.2 1.8-2.6 1.8-4z"/></svg>';
+
+/* ---------- state ---------- */
+const LS='pocketledger.v1';
+const DEF_CATS=['Snacks','Food','Juice','Travel','Study','Shopping','Bills','Miscellaneous'];
+function fresh(){return {meta:{pin:null,limit:300,caps:{},cats:DEF_CATS.map((n,i)=>({n:n,k:i})),src:['Pocket money','Salary','Gift','Other'],goals:[],rec:[]},months:{},stamps:{}};}
+function load(){try{const r=localStorage.getItem(LS); if(r){const o=JSON.parse(r); if(o&&o.meta&&o.months) return o;}}catch(e){} return fresh();}
+let S=load(); if(!S.meta.goals) S.meta.goals=[]; if(!S.meta.rec) S.meta.rec=[];
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
+const dirty=new Set();
+function touch(key){S.stamps[key]=Date.now(); dirty.add(key); saveLocal(); schedulePush();}
+function all(){const o=[]; for(const k in S.months) for(const t of S.months[k]) o.push(t); return o;}
+const sum=(l,t)=>r2(l.filter(x=>x.t===t).reduce((a,x)=>a+x.a,0));
+const savedTotal=()=>r2(S.meta.goals.reduce((a,g)=>a+g.saved,0));
+const walletBal=()=>{const A=all(); return r2(sum(A,'i')-sum(A,'e')-savedTotal());};
+function addTx(t){const mk=t.d.slice(0,7); (S.months[mk]=S.months[mk]||[]).push(t); touch('m-'+mk);}
+function delTx(id){for(const k in S.months){const i=S.months[k].findIndex(x=>x.id===id); if(i>=0){S.months[k].splice(i,1); touch('m-'+k); return true;}} return false;}
+function catColor(n){const c=S.meta.cats.find(c=>c.n===n); return 'var(--c'+(((c?c.k:7)%8)+1)+')';}
+
+/* ---------- sync (private per-viewer storage, with a local cache) ---------- */
+let col=null,syncState='local',pushing=false,pushTimer=null,loadTimer=null,dbSettled=false;
+function schedulePush(){if(!col) return; clearTimeout(pushTimer); pushTimer=setTimeout(push,700);}
+async function push(){
+  if(!col) return;
+  if(pushing){schedulePush(); return;}
+  pushing=true; syncState='syncing';
+  try{
+    for(const key of Array.from(dirty)){
+      const ts=S.stamps[key]||Date.now();
+      const body=key==='meta'?S.meta:(S.months[key.slice(2)]||[]);
+      await col.doc(key).set({json:JSON.stringify(body),updated:ts});
+      if(S.stamps[key]===ts) dirty.delete(key);
+    }
+    syncState='saved';
+  }catch(e){syncState='error';}
+  pushing=false;
+  if(dirty.size&&syncState!=='error') schedulePush();
+  const p=$('#v-prefs'); if(p&&!p.hidden&&!(document.activeElement&&p.contains(document.activeElement))) renderPrefs();
+}
+function handleSnap(snap){
+  clearTimeout(loadTimer);
+  let changed=false; const have=new Set();
+  snap.docs.forEach(d=>{
+    const id=d.id; have.add(id);
+    const v=d.data(); if(!v||typeof v.json!=='string') return;
+    const rts=v.updated||0, lts=S.stamps[id]||0;
+    if(dirty.has(id)) return;
+    if(rts>lts){
+      try{const val=JSON.parse(v.json);
+        if(id==='meta'&&val&&val.cats){S.meta=val; if(!S.meta.goals) S.meta.goals=[]; if(!S.meta.rec) S.meta.rec=[];}
+        else if(id.indexOf('m-')===0&&Array.isArray(val)) S.months[id.slice(2)]=val;
+        else return;
+        S.stamps[id]=rts; changed=true;
+      }catch(e){}
+    } else if(lts>rts){dirty.add(id);}
+  });
+  Object.keys(S.stamps).forEach(id=>{ if(!have.has(id)&&S.stamps[id]>0) dirty.add(id); });
+  if(syncState!=='error') syncState=snap.metadata&&snap.metadata.fromCache?'syncing':'saved';
+  if(changed){saveLocal(); if(!lockedNow()){runRecurring(true); softRender();}}
+  if(dirty.size) schedulePush();
+  settleDb();
+}
+function softRender(){
+  const v=$('#v-'+view); const a=document.activeElement;
+  if(a&&v&&v.contains(a)&&(a.tagName==='INPUT')) return;
+  renderAll();
+}
+async function initDb(){
+  try{
+    if(!window.claude||!claude.use){settleDb(); return;}
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    if(!db||!user){settleDb(); return;}
+    const id=await user.id(); if(!id){settleDb(); return;}
+    col=db.collection('data/users/'+id); syncState='syncing';
+    loadTimer=setTimeout(()=>{if(!S.stamps.meta) syncState='local'; settleDb();},10000);
+    col.onSnapshot(handleSnap,()=>{syncState='error'; settleDb();});
+  }catch(e){settleDb();}
+}
+function settleDb(){if(dbSettled) {refreshLock(); return;} dbSettled=true; refreshLock();}
+
+/* ---------- PIN lock ---------- */
+async function hashPin(p){
+  try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pl1:'+p)); return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');}
+  catch(e){let h=5381; const s='pl1:'+p; for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return 'x'+h;}
+}
+let L={mode:'verify',entry:'',first:'',msg:'',fails:0,until:0,cancelable:false,forgot:false};
+let unlocked=false,hiddenAt=0;
+const lockedNow=()=>!unlocked;
+function showLock(){ $('#lock').hidden=false; $('#app').hidden=true; $('#nav').hidden=true; closeSheets(); renderLock(); }
+function refreshLock(){
+  if(unlocked) return;
+  if(S.meta.pin){ if(L.mode==='wait'||L.mode==='setup1'&&!L.entry&&!L.cancelable) {L.mode='verify'; L.entry='';} }
+  else if(L.mode==='verify'||L.mode==='wait'){ L.mode=dbSettled?'setup1':'wait'; L.entry=''; }
+  renderLock();
+}
+function renderLock(){
+  const el=$('#lock'); if(el.hidden) return;
+  const m=L.mode;
+  if(m==='wait'){ el.innerHTML='<div class="muted">Opening your ledger…</div>'; return; }
+  const title=m==='verify'?'Enter your PIN':m==='setup1'?'Create a 4-digit PIN':m==='setup2'?'Confirm your PIN':'';
+  const sub=m==='verify'?'Pocket Ledger is locked.':'This PIN keeps nosy eyes off your spending. It is a screen lock, not encryption.';
+  let h='<div class="muted small" style="letter-spacing:.06em;text-transform:uppercase;font-weight:600">Pocket Ledger</div><h2>'+title+'</h2><div class="muted small" style="text-align:center;max-width:300px">'+sub+'</div>';
+  h+='<div class="dots" id="dots">'+[0,1,2,3].map(i=>'<i class="'+(i<L.entry.length?'on':'')+'"></i>').join('')+'</div><div class="lockmsg" role="alert">'+esc(L.msg)+'</div>';
+  h+='<div class="pad">'+[1,2,3,4,5,6,7,8,9].map(n=>'<button class="key" data-act="pin" data-k="'+n+'">'+n+'</button>').join('')+'<span></span><button class="key" data-act="pin" data-k="0">0</button><button class="key" data-act="pin" data-k="back" aria-label="Delete">'+svg('back')+'</button></div>';
+  if(m==='verify'&&bioOK&&bioId()) h+='<button class="btn ghost" data-act="bio">Use fingerprint</button>';
+  if(m==='verify') h+='<button class="muted small" data-act="forgot" style="min-height:44px">'+(L.forgot?'Tap again to erase everything and start over':'Forgot PIN?')+'</button>';
+  if(L.cancelable) h+='<button class="muted small" data-act="cancelPin" style="min-height:44px">Cancel</button>';
+  el.innerHTML=h;
+}
+async function pinKey(k){
+  if(Date.now()<L.until){L.msg='Too many tries. Wait a few seconds.'; renderLock(); return;}
+  if(k==='back') L.entry=L.entry.slice(0,-1); else if(L.entry.length<4) L.entry+=k;
+  L.msg=''; L.forgot=false; renderLock();
+  if(L.entry.length<4) return;
+  const e=L.entry;
+  if(L.mode==='verify'){
+    if(await hashPin(e)===S.meta.pin){L.fails=0; L.entry=''; unlock();}
+    else{L.fails++; L.entry=''; L.msg='Wrong PIN'; if(L.fails>=5){L.until=Date.now()+30000; L.fails=0; L.msg='Too many tries. Wait 30 seconds.';} renderLock(); shake('#dots');}
+  } else if(L.mode==='setup1'){ L.first=e; L.entry=''; L.mode='setup2'; renderLock(); }
+  else if(L.mode==='setup2'){
+    if(e===L.first){ S.meta.pin=await hashPin(e); touch('meta'); L.entry=''; L.first=''; L.cancelable=false; L.mode='verify'; if(unlocked){$('#lock').hidden=true; toast('PIN changed');} else unlock(); }
+    else{ L.entry=''; L.first=''; L.mode='setup1'; L.msg='PINs did not match. Start again.'; renderLock(); shake('#dots'); }
+  }
+}
+function shake(sel){const e=$(sel); if(!e) return; e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake');}
+function unlock(){unlocked=true; $('#lock').hidden=true; $('#app').hidden=false; $('#nav').hidden=false; runRecurring(true); renderAll();}
+function lockNow(){setTimeout(autoBio,400); unlocked=false; L={mode:S.meta.pin?'verify':'setup1',entry:'',first:'',msg:'',fails:L.fails,until:L.until,cancelable:false,forgot:false}; showLock();}
+function startPinChange(){L={mode:'setup1',entry:'',first:'',msg:'',fails:0,until:0,cancelable:true,forgot:false}; $('#lock').hidden=false; renderLock();}
+function resetAll(){
+  for(const k in S.months){S.months[k]=[]; touch('m-'+k);}
+  const f=fresh(); S.meta=f.meta; touch('meta'); unlocked=false;
+  L={mode:'setup1',entry:'',first:'',msg:'',fails:0,until:0,cancelable:false,forgot:false}; showLock();
+}
+
+/* ---------- ui helpers ---------- */
+let view='home',period='month',pendingDel=null,toastT=null;
+function toast(t){const el=$('#toast'); el.textContent=t; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>{el.hidden=true;},2600);}
+function inPeriod(x,p){const t=today(); return p==='today'?x.d===t:p==='month'?x.d.slice(0,7)===t.slice(0,7):true;}
+const periodName={today:'today',month:'this month',all:'all time'};
+function txRow(x,withRm){
+  const c=x.t==='e'?catColor(x.c):'var(--good)';
+  const ask=pendingDel===x.id;
+  return '<div class="txrow"><span class="dot" style="background:'+c+'"></span><div style="min-width:0"><div class="nm" style="font-weight:600;overflow-wrap:anywhere">'+esc(x.c)+'</div><div class="sub small muted" style="overflow-wrap:anywhere">'+dlabel(x.d)+(x.m?' · '+METH[x.m]:'')+(x.n?' · '+esc(x.n):'')+'</div></div><div class="amt num" style="'+(x.t==='i'?'color:var(--good)':'')+'">'+(x.t==='i'?'+':'')+fmt(x.a)+'</div>'+
+    (withRm?'<button class="rm'+(ask?' ask':'')+'" data-act="rm" data-id="'+x.id+'" aria-label="Remove entry">'+(ask?'Sure?':svg('x'))+'</button>':'<span></span>')+'</div>';
+}
+function sortTx(a){return a.slice().sort((p,q)=>p.d<q.d?1:p.d>q.d?-1:(q.ts||0)-(p.ts||0));}
+
+/* ---------- home ---------- */
+function renderHome(){
+  const td=today(), A=all(), E=A.filter(x=>x.t==='e');
+  const bal=walletBal();
+  const M=A.filter(x=>x.d.slice(0,7)===td.slice(0,7));
+  const lim=S.meta.limit, tsum=r2(E.filter(x=>x.d===td&&!x.r).reduce((a,x)=>a+x.a,0));
+  const pct=lim>0?tsum/lim:0, st=tsum>lim&&lim>0?'over':pct>=0.8?'warn':'ok';
+  let h='';
+  h+='<div class="hero"><div class="lbl">Wallet balance</div><div class="big num">'+fmt(bal)+'</div><div class="row"><div class="chip"><b class="num">'+fmt(sum(M,'i'))+'</b><span>Added this month</span></div><div class="chip"><b class="num">'+fmt(sum(M,'e'))+'</b><span>Spent this month</span></div></div></div>';
+  if(!A.length) h+='<div class="card"><h2>Start with the money you have</h2><p class="muted" style="margin:6px 0 14px">Add your pocket money or salary first. Then every time you spend, tap the + button, type the amount and send it to a category.</p><button class="btn" data-act="openPlus" data-mode="income">Add money</button></div>';
+  if(st==='over') h+='<div class="banner bad" role="alert">'+svg('warn')+'<div>You\'ve exceeded your limit today<p>'+fmt(tsum)+' spent against a '+fmt(lim)+' limit. That is '+fmt(r2(tsum-lim))+' over. You can keep spending; this is just a reminder.</p></div></div>';
+  h+='<div class="card st-'+st+'"><div class="between"><h3>Today</h3><span class="num" style="font-size:18px">'+fmt(tsum)+' <span class="muted small" style="font-family:var(--font-body);font-weight:400">of '+fmt(lim)+'</span></span></div><div class="meter"><i style="width:'+Math.min(100,Math.round(pct*100))+'%"></i></div><div class="small '+(st==='over'?'':'muted')+'" style="'+(st==='over'?'color:var(--bad);font-weight:600':'')+'">'+(st==='over'?'Over by '+fmt(r2(tsum-lim)):st==='warn'?'Careful, '+fmt(r2(lim-tsum))+' left for today':fmt(r2(Math.max(0,lim-tsum)))+' left for today')+'</div></div>';
+  h+='<div class="card"><div class="between" style="margin-bottom:10px"><h2>Categories</h2></div><div class="tabs" role="group" aria-label="Period">'+['today','month','all'].map(p=>'<button data-act="period" data-p="'+p+'" aria-pressed="'+(period===p)+'">'+({today:'Today',month:'This month',all:'All time'}[p])+'</button>').join('')+'</div>';
+  const map={}; E.filter(x=>inPeriod(x,period)).forEach(x=>{const o=map[x.c]||(map[x.c]={n:x.c,t:0,c:0}); o.t=r2(o.t+x.a); o.c++;});
+  const rows=Object.values(map).sort((a,b)=>b.t-a.t), tot=rows.reduce((a,x)=>a+x.t,0);
+  if(!rows.length) h+='<div class="empty">Nothing spent '+periodName[period]+' yet.<br>Tap the + button to add your first expense.</div>';
+  else{
+    h+='<div class="list" style="margin-top:6px">';
+    rows.forEach(r=>{
+      const cap=S.meta.caps[r.n], tc=r2(E.filter(x=>x.d===td&&x.c===r.n).reduce((a,x)=>a+x.a,0)), over=cap>0&&tc>cap;
+      h+='<button class="item" data-act="detail" data-c="'+esc(r.n)+'"><span class="dot" style="background:'+catColor(r.n)+'"></span><div style="min-width:0"><div class="nm">'+esc(r.n)+(over?' <span class="pill bad">Over cap today</span>':'')+'</div><div class="sub">'+r.c+(r.c===1?' entry':' entries')+' · '+Math.round(r.t/tot*100)+'%</div><div class="share"><i style="width:'+Math.round(r.t/tot*100)+'%;background:'+catColor(r.n)+'"></i></div></div><div class="amt">'+fmt(r.t)+'</div></button>';
+    });
+    h+='</div>';
+  }
+  h+='</div>';
+  h+=weekMini(); h+=goalsCard();
+  const rec=sortTx(A).slice(0,6);
+  if(rec.length) h+='<div class="card"><h2 style="margin-bottom:4px">Recent</h2>'+rec.map(x=>txRow(x,true)).join('')+'</div>';
+  $('#v-home').innerHTML=h;
+}
+
+/* ---------- plus flow ---------- */
+let calc=null,lastMethod='upi';
+function newCalc(mode){return {mode:mode||'spend',expr:'',step:'keys',date:today(),note:'',result:0,total:0,method:lastMethod,split:1,rep:'once',alerts:[],summary:''};}
+function openPlus(mode){calc=newCalc(mode); $('#sheetPlus').hidden=false; renderPlus();}
+function closeSheets(){$('#sheetPlus').hidden=true; $('#sheetDetail').hidden=true;}
+function curRes(){const v=evalExpr(calc.expr); return isNaN(v)?0:v;}
+function renderPlus(){
+  const el=$('#panelPlus'), c=calc, sp=c.mode==='spend';
+  if(c.step==='keys'){
+    const ks=['7','8','9','÷','4','5','6','×','1','2','3','-','.','0','back','+'];
+    el.classList.remove('launching');
+    el.innerHTML='<div class="grab"></div><div class="between"><div class="seg" style="flex:1"><button data-act="mode" data-mode="spend" aria-pressed="'+sp+'">Spend</button><button data-act="mode" data-mode="income" aria-pressed="'+!sp+'">Add money</button></div><button class="iconbtn" data-act="closeSheets" aria-label="Close" style="margin-left:10px;box-shadow:none;background:var(--surface2)">'+svg('x')+'</button></div>'+
+    '<div class="disp" id="disp"><div class="expr" id="dExpr"></div><div class="res num" id="dRes"></div></div>'+
+    repRow(c)+(sp?payRow(c):'')+'<div class="grid2"><div class="field"><label for="txDate">'+(c.rep==='once'?'Date':'First date')+'</label><input type="date" id="txDate" value="'+c.date+'"'+(c.rep==='once'?' max="'+today()+'"':' min="'+today()+'"')+'></div><div class="field"><label for="txNote">Note (optional)</label><input type="text" id="txNote" maxlength="60" value="'+esc(c.note)+'" placeholder="e.g. with friends"></div></div>'+
+    '<div class="keys" id="keys">'+ks.map(k=>'<button class="key'+('+-×÷'.includes(k)?' op':'')+'" data-act="key" data-k="'+k+'"'+(k==='back'?' aria-label="Delete"':'')+'>'+(k==='back'?svg('back'):k)+'</button>').join('')+'</div>'+
+    '<div class="row"><button class="btn ghost" data-act="key" data-k="clear" style="flex:0 0 auto">Clear</button><button class="send" data-act="send" style="flex:1">'+(sp?ROCKET+' Send':svg('check')+' Add money')+'</button></div>';
+    updateDisp();
+  } else if(c.step==='choose'){
+    const E=all().filter(x=>x.t===(sp?'e':'i')), td=today();
+    const list=sp?S.meta.cats.map(x=>x.n):S.meta.src;
+    el.innerHTML='<div class="grab"></div><div class="between"><div><div class="muted small">'+(sp?(c.split>1?'Your share of '+fmt(c.total)+' ÷ '+c.split:'Spending'):'Adding')+'</div><div class="num" style="font-size:30px">'+fmt(c.result)+'</div></div><button class="btn ghost" data-act="backToKeys">Edit amount</button></div><h2>'+(sp?'Pick a category':'Where did it come from?')+'</h2>'+
+    '<div class="pickgrid">'+list.map(n=>{const mt=r2(E.filter(x=>x.c===n&&x.d.slice(0,7)===td.slice(0,7)).reduce((a,x)=>a+x.a,0)); return '<button class="pick" data-act="pick" data-n="'+esc(n)+'"><span class="dot" style="background:'+(sp?catColor(n):'var(--good)')+'"></span><span>'+esc(n)+'<small>'+(mt?fmt(mt)+' this month':'New this month')+'</small></span></button>';}).join('')+'</div>'+
+    '<form id="newForm" class="row"><input type="text" id="newName" maxlength="24" placeholder="'+(sp?'Or type a new category':'Or type a source')+'" aria-label="New name" style="flex:1"><button class="btn" type="submit">Add</button></form>';
+  } else {
+    el.innerHTML='<div class="grab"></div><div class="done"><div class="tick">'+svg('check')+'</div><h2>'+esc(c.title)+'</h2><div class="muted">'+esc(c.summary)+'</div></div>'+
+      c.alerts.map(a=>'<div class="banner '+a.tone+'" role="alert">'+svg(a.tone==='info'?'check':'warn')+'<div>'+esc(a.title)+'<p>'+esc(a.text)+'</p></div></div>').join('')+
+      '<div class="row"><button class="btn ghost" data-act="again" style="flex:1">Add another</button><button class="btn" data-act="closeSheets" style="flex:1">Done</button></div>';
+  }
+}
+function updateDisp(){
+  const e=$('#dExpr'), r=$('#dRes'); if(!e||!r) return;
+  const hasOp=/[+\-×÷]/.test(calc.expr);
+  e.textContent=calc.mode==='spend'&&calc.split>1?'Your share of '+fmt(curRes())+', split '+calc.split+' ways':(hasOp?calc.expr:'');
+  r.textContent=fmt(calc.mode==='spend'&&calc.split>1?r2(curRes()/calc.split):curRes());
+}
+function send(){
+  const v=curRes();
+  if(!(v>0)){shake('#disp'); return;}
+  calc.total=v; calc.result=(calc.mode==='spend'&&calc.split>1)?r2(v/calc.split):v; if(!(calc.result>0)){shake('#disp'); return;}
+  const go=()=>{calc.step='choose'; renderPlus();};
+  if(calc.mode==='spend'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){ $('#panelPlus').classList.add('launching'); setTimeout(go,650); }
+  else go();
+}
+function commit(name){
+  name=String(name||'').trim().replace(/\s+/g,' '); if(!name) return;
+  const sp=calc.mode==='spend', d=calc.date||today();
+  let nm=name;
+  if(sp){
+    const ex=S.meta.cats.find(c=>c.n.toLowerCase()===name.toLowerCase());
+    if(ex) nm=ex.n; else {S.meta.cats.push({n:name,k:S.meta.cats.reduce((m,c)=>Math.max(m,c.k),-1)+1}); touch('meta');}
+  } else {
+    const ex=S.meta.src.find(s=>s.toLowerCase()===name.toLowerCase());
+    if(ex) nm=ex; else {S.meta.src.push(name); touch('meta');}
+  }
+  const nt=calc.note.trim(), tx={id:uid(),t:sp?'e':'i',a:calc.result,c:nm,d:d,n:(sp&&calc.split>1?'Split '+calc.split+' ways of '+fmt(calc.total)+(nt?' · ':''):'')+nt,ts:Date.now()};
+  if(sp){tx.m=calc.method; lastMethod=calc.method;}
+  if(calc.rep!=='once'){commitRec(tx,nm,d); return;}
+  addTx(tx);
+  const A=all(), E=A.filter(x=>x.t==='e');
+  calc.step='done'; calc.alerts=[];
+  if(sp){
+    const ct=r2(E.filter(x=>x.c===nm&&x.d===d).reduce((a,x)=>a+x.a,0)), cm=r2(E.filter(x=>x.c===nm&&x.d.slice(0,7)===d.slice(0,7)).reduce((a,x)=>a+x.a,0));
+    const dt=r2(E.filter(x=>x.d===d&&!x.r).reduce((a,x)=>a+x.a,0)), lim=S.meta.limit, cap=S.meta.caps[nm], when=d===today()?'today':'on '+dlong(d);
+    calc.title=fmt(calc.result)+' sent to '+nm;
+    calc.summary=nm+' '+when+': '+fmt(ct)+'. '+nm+' this month: '+fmt(cm)+'.';
+    if(lim>0&&dt>lim) calc.alerts.push({tone:'bad',title:'You exceeded your limit '+when,text:'You have spent '+fmt(dt)+' against a '+fmt(lim)+' daily limit ('+fmt(r2(dt-lim))+' over). Nothing is blocked, this is only a reminder.'});
+    else if(lim>0&&d===today()&&dt>=lim*0.8) calc.alerts.push({tone:'warn',title:'Close to your daily limit',text:fmt(dt)+' of '+fmt(lim)+' used. '+fmt(r2(lim-dt))+' left today.'});
+    if(cap>0&&ct>cap) calc.alerts.push({tone:'bad',title:nm+' passed its daily cap',text:fmt(ct)+' on '+nm+' '+when+', cap is '+fmt(cap)+'.'});
+  } else {
+    calc.title=fmt(calc.result)+' added';
+    calc.summary='From '+nm+'. Wallet balance is now '+fmt(walletBal())+'.';
+  }
+  renderPlus(); renderAll();
+  if(!calc.alerts.length) setTimeout(()=>{ if(calc&&calc.step==='done'&&!$('#sheetPlus').hidden) closeSheets(); },1800);
+}
+
+/* ---------- split + pay method row ---------- */
+function payRow(c){
+  return '<div class="payrow"><div class="chips" role="group" aria-label="Paid with">'+['cash','upi','card'].map(m=>'<button data-act="meth" data-m="'+m+'" aria-pressed="'+(c.method===m)+'">'+METH[m]+'</button>').join('')+'</div>'+
+    '<div class="split" role="group" aria-label="Split the bill"><button class="rm" data-act="splitDn" aria-label="Fewer people">−</button><span>'+(c.split>1?'Split '+c.split+' ways':'Not split')+'</span><button class="rm" data-act="splitUp" aria-label="More people">+</button></div></div>';
+}
+
+/* ---------- savings goals ---------- */
+function goalsCard(){
+  const G=S.meta.goals;
+  let h='<div class="card"><div class="between" style="margin-bottom:6px"><h2>Savings goals</h2><button class="btn ghost" data-act="newGoal" style="min-height:38px;padding:0 14px">New goal</button></div>';
+  if(!G.length) return h+'<p class="muted small" style="margin:6px 0 0">Saving for something? Set a target and move money into it. It leaves your wallet balance, so you will not spend it by accident.</p></div>';
+  h+='<div class="list">'+G.map(g=>{const p=g.target>0?Math.min(100,Math.round(g.saved/g.target*100)):0;
+    return '<button class="item" data-act="goal" data-id="'+g.id+'"><span class="dot" style="background:var(--good)"></span><div style="min-width:0"><div class="nm">'+esc(g.n)+(p>=100?' <span class="pill good">Reached</span>':'')+'</div><div class="sub">'+fmt(g.saved)+' of '+fmt(g.target)+'</div><div class="share"><i style="width:'+p+'%;background:var(--good)"></i></div></div><div class="amt">'+p+'%</div></button>';}).join('')+'</div></div>';
+  return h;
+}
+let gDelAsk=null;
+function openGoal(id){
+  const el=$('#panelDetail'); detailCat=null; gDelAsk=null;
+  if(!id){
+    el.innerHTML='<div class="grab"></div><h2>New savings goal</h2><form id="goalNew" class="view" style="gap:12px"><div class="field"><label for="gName">What are you saving for?</label><input type="text" id="gName" maxlength="30" placeholder="e.g. Headphones" required></div><div class="field"><label for="gTarget">Target amount (₹)</label><input type="number" id="gTarget" inputmode="decimal" min="1" step="any" placeholder="5000" required></div><div class="row"><button type="button" class="btn ghost" data-act="closeSheets" style="flex:1">Cancel</button><button class="btn" type="submit" style="flex:1">Create goal</button></div></form>';
+  } else {
+    const g=S.meta.goals.find(x=>x.id===id); if(!g) return;
+    const p=g.target>0?Math.min(100,Math.round(g.saved/g.target*100)):0, left=r2(Math.max(0,g.target-g.saved));
+    el.innerHTML='<div class="grab"></div><div class="between"><h2 style="overflow-wrap:anywhere">'+esc(g.n)+'</h2><span class="num" style="font-size:22px">'+p+'%</span></div><div class="meter"><i style="width:'+p+'%;background:var(--good)"></i></div><div class="muted">'+fmt(g.saved)+' saved of '+fmt(g.target)+(left>0?' · '+fmt(left)+' to go':' · goal reached')+'</div>'+
+      '<form id="goalAmt" data-id="'+g.id+'" class="view" style="gap:12px"><div class="field"><label for="gAmt">Amount (₹). Wallet has '+fmt(walletBal())+'</label><input type="number" id="gAmt" inputmode="decimal" min="0" step="any" placeholder="e.g. 200" required></div><div class="row"><button type="button" class="btn ghost" data-act="gWithdraw" data-id="'+g.id+'" style="flex:1">Take out</button><button class="btn" type="submit" style="flex:1">Put in</button></div></form>'+
+      '<button class="btn danger" data-act="gDel" data-id="'+g.id+'">Delete goal and return '+fmt(g.saved)+'</button><button class="btn ghost" data-act="closeSheets">Close</button>';
+  }
+  $('#sheetDetail').hidden=false;
+  if(!id){const i=$('#gName'); if(i) i.focus();}
+}
+function goalCreate(n,target){
+  n=String(n||'').trim();
+  if(!n||!(target>0)){toast('Add a name and a target above zero'); return;}
+  S.meta.goals.push({id:uid(),n:n,target:r2(target),saved:0,created:today()}); touch('meta');
+  closeSheets(); renderAll(); toast('Goal created');
+}
+function goalMove(id,dir){
+  const g=S.meta.goals.find(x=>x.id===id), v=r2(parseFloat($('#gAmt').value));
+  if(!g) return;
+  if(!(v>0)){toast('Enter an amount first'); return;}
+  if(dir>0){ const bal=walletBal(); if(v>bal){toast('Your wallet only has '+fmt(bal)); return;} g.saved=r2(g.saved+v); }
+  else { if(v>g.saved){toast('Only '+fmt(g.saved)+' is saved in this goal'); return;} g.saved=r2(g.saved-v); }
+  touch('meta'); renderAll(); openGoal(id); toast(dir>0?fmt(v)+' put in '+g.n:fmt(v)+' back in your wallet');
+}
+function goalDelete(id){
+  if(gDelAsk!==id){gDelAsk=id; const b=document.querySelector('[data-act="gDel"]'); if(b) b.textContent='Tap again to delete'; return;}
+  S.meta.goals=S.meta.goals.filter(x=>x.id!==id); touch('meta'); closeSheets(); renderAll(); toast('Goal deleted, money returned to your wallet');
+}
+
+/* ---------- weekly summary ---------- */
+function weekStats(){
+  const lim=S.meta.limit, E=all().filter(x=>x.t==='e'), d=n=>{const a=new Date(); a.setDate(a.getDate()-n); return ymd(a);};
+  const cur=E.filter(x=>x.d>d(7)&&x.d<=today()), prev=E.filter(x=>x.d>d(14)&&x.d<=d(7));
+  const tot=r2(cur.reduce((a,x)=>a+x.a,0)), pt=r2(prev.reduce((a,x)=>a+x.a,0));
+  const by={}; for(let i=0;i<7;i++) by[d(i)]=0; cur.filter(x=>!x.r).forEach(x=>{by[x.d]=r2(by[x.d]+x.a);});
+  const days=Object.keys(by), under=days.filter(k=>by[k]<=lim).length, none=days.filter(k=>by[k]===0).length;
+  const big=days.slice().sort((a,b)=>by[b]-by[a])[0];
+  const cm={}; cur.forEach(x=>{cm[x.c]=r2((cm[x.c]||0)+x.a);}); const top=Object.keys(cm).sort((a,b)=>cm[b]-cm[a])[0];
+  return {tot:tot,pt:pt,under:under,none:none,big:big,bigv:by[big],top:top,topv:top?cm[top]:0,avg:r2(tot/7),delta:pt>0?Math.round((tot/pt-1)*100):null};
+}
+function deltaPill(w){
+  if(w.delta==null) return w.tot>0?'<span class="pill warn">No earlier week to compare</span>':'';
+  if(w.delta>0) return '<span class="pill bad">Up '+w.delta+'% on the 7 days before</span>';
+  if(w.delta<0) return '<span class="pill good">Down '+Math.abs(w.delta)+'% on the 7 days before</span>';
+  return '<span class="pill good">Same as the 7 days before</span>';
+}
+function weekMini(){
+  const w=weekStats(); if(!w.tot&&!w.pt) return '';
+  return '<div class="card"><div class="between"><h3>Last 7 days</h3><span class="num" style="font-size:18px">'+fmt(w.tot)+'</span></div><div style="margin:8px 0 6px">'+deltaPill(w)+'</div><div class="muted small">'+w.under+' of 7 days inside your limit'+(w.top?' · most on '+esc(w.top):'')+'</div></div>';
+}
+function weekFull(){
+  const w=weekStats();
+  if(!w.tot&&!w.pt) return '<div class="card"><h2>Weekly summary</h2><p class="muted" style="margin:6px 0 0">Spend something and your week shows up here.</p></div>';
+  return '<div class="card"><div class="between"><h2>Weekly summary</h2><span class="muted small">Last 7 days</span></div><div style="margin:8px 0 12px">'+deltaPill(w)+'</div><div class="kpis"><div class="kpi"><b class="num">'+fmt(w.tot)+'</b><span>Spent</span></div><div class="kpi"><b class="num">'+fmt(w.avg)+'</b><span>Per day</span></div><div class="kpi"><b class="num">'+w.under+' of 7</b><span>Days inside limit</span></div><div class="kpi"><b class="num">'+w.none+'</b><span>No-spend days</span></div></div>'+
+    '<p class="small muted" style="margin:12px 0 0">'+(w.top?'Top category: <b style="color:var(--fg)">'+esc(w.top)+'</b> ('+fmt(w.topv)+'). ':'')+(w.bigv>0?'Biggest day: '+dlabel(w.big)+' at '+fmt(w.bigv)+'.':'')+'</p></div>';
+}
+
+/* ---------- cash / UPI / card ---------- */
+function payCard(){
+  const mk=today().slice(0,7), E=all().filter(x=>x.t==='e'&&x.d.slice(0,7)===mk&&x.m);
+  const tot=r2(E.reduce((a,x)=>a+x.a,0)); if(!tot) return '';
+  const cols={cash:'var(--c3)',upi:'var(--c1)',card:'var(--c2)'};
+  const rows=['upi','cash','card'].map(m=>({m:m,t:r2(E.filter(x=>x.m===m).reduce((a,x)=>a+x.a,0))})).filter(r=>r.t>0);
+  return '<div class="card"><h2>How you pay</h2><div class="meter" style="height:14px;display:flex">'+rows.map(r=>'<i style="width:'+(r.t/tot*100).toFixed(1)+'%;background:'+cols[r.m]+';border-radius:0"></i>').join('')+'</div>'+
+    rows.map(r=>'<div class="legend"><span class="dot" style="background:'+cols[r.m]+'"></span><span style="flex:1">'+METH[r.m]+'</span><b class="num">'+fmt(r.t)+'</b><span class="muted small" style="min-width:40px;text-align:right">'+Math.round(r.t/tot*100)+'%</span></div>').join('')+'</div>';
+}
+
+/* ---------- fingerprint (native in the APK, WebAuthn in the browser; PIN stays the backup) ---------- */
+const BIOK='pocketledger.bio';
+let bioOK=false,bioMsg='';
+const NATIVE=()=>{const C=window.Capacitor; return !!(C&&C.isNativePlatform&&C.isNativePlatform());};
+const NB=()=>window.Capacitor.registerPlugin('BiometricAuthNative');
+function bioId(){try{return localStorage.getItem(BIOK);}catch(e){return null;}}
+const b64=buf=>btoa(String.fromCharCode.apply(null,new Uint8Array(buf)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function autoBio(){ if(!unlocked&&L.mode==='verify'&&bioOK&&bioId()&&NATIVE()) bioUnlock(); }
+async function bioCheck(){
+  try{
+    if(NATIVE()){const r=await NB().checkBiometry(); bioOK=!!(r&&r.isAvailable);}
+    else bioOK=!!(window.PublicKeyCredential&&navigator.credentials&&matchMedia('(pointer:coarse)').matches&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+  }catch(e){bioOK=false;}
+  renderLock(); if(unlocked&&view==='prefs') renderPrefs();
+  autoBio();
+}
+async function bioEnroll(){
+  try{
+    if(NATIVE()){
+      await NB().internalAuthenticate({reason:'Turn on fingerprint unlock',androidTitle:'Pocket Ledger',cancelTitle:'Cancel',allowDeviceCredential:false});
+      localStorage.setItem(BIOK,'native');
+    } else {
+      const cr=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Pocket Ledger'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'owner',displayName:'Owner'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
+      localStorage.setItem(BIOK,b64(cr.rawId));
+    }
+    bioMsg='Fingerprint unlock is on for this phone.';
+  }catch(e){bioMsg='Could not turn on fingerprint ('+((e&&(e.code||e.name))||'error')+'). The PIN still works.';}
+  renderPrefs();
+}
+async function bioUnlock(){
+  const id=bioId(); if(!id) return;
+  try{
+    if(NATIVE()&&id==='native') await NB().internalAuthenticate({reason:'Unlock Pocket Ledger',androidTitle:'Pocket Ledger',cancelTitle:'Use PIN',allowDeviceCredential:false});
+    else await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:unb64(id)}],userVerification:'required',timeout:60000}});
+    L.entry=''; L.fails=0; L.msg=''; unlock();
+  }catch(e){L.msg='Fingerprint did not work. Use your PIN.'; renderLock();}
+}
+
+/* ---------- repeating entries ---------- */
+function repRow(c){
+  return '<div class="field"><span class="muted small" style="font-weight:500">Repeats</span><div class="chips" role="group" aria-label="Repeats">'+[['once','Once'],['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']].map(a=>'<button data-act="rep" data-r="'+a[0]+'" aria-pressed="'+(c.rep===a[0])+'">'+a[1]+'</button>').join('')+'</div></div>';
+}
+function occ(rec,upTo){
+  const out=[], s=dparse(rec.start);
+  if(rec.freq==='monthly'){
+    for(let i=0;i<1200;i++){const y=s.getFullYear(), mo=s.getMonth()+i, day=Math.min(s.getDate(),daysIn(y,mo)), k=ymd(new Date(y,mo,day)); if(k>upTo) break; out.push(k);}
+  } else {
+    const step=rec.freq==='weekly'?7:1;
+    for(let i=0;i<4000;i++){const k=ymd(new Date(s.getFullYear(),s.getMonth(),s.getDate()+i*step)); if(k>upTo) break; out.push(k);}
+  }
+  return out;
+}
+function runRecurring(quiet){
+  const t=today(), have=new Set(); all().forEach(x=>{if(x.r) have.add(x.id);});
+  let n=0, ch=false;
+  S.meta.rec.forEach(r=>{
+    if(r.paused) return;
+    const list=occ(r,t).filter(k=>k>(r.last||'')); if(!list.length) return;
+    list.forEach(k=>{const id='r'+r.id+'_'+k; if(have.has(id)) return; const tx={id:id,t:r.t,a:r.a,c:r.c,d:k,n:r.n||'',ts:Date.now(),r:1}; if(r.m) tx.m=r.m; addTx(tx); n++;});
+    r.last=list[list.length-1]; ch=true;
+  });
+  if(ch) touch('meta');
+  if(n&&quiet) toast('Added '+n+' repeating '+(n>1?'entries':'entry'));
+  return n;
+}
+function commitRec(tx,nm,d){
+  if(d<today()) d=today();
+  const rec={id:uid(),t:tx.t,a:tx.a,c:tx.c,n:tx.n,freq:calc.rep,start:d,last:'',paused:false}; if(tx.m) rec.m=tx.m;
+  S.meta.rec.push(rec); touch('meta');
+  const n=runRecurring(false);
+  calc.step='done'; calc.alerts=[]; calc.title=fmt(tx.a)+' set to repeat';
+  calc.summary=FREQ[rec.freq]+' for '+nm+', starting '+dlong(d)+(n?'. First entry is already in your ledger.':'. It is added automatically on that date.');
+  renderPlus(); renderAll();
+}
+let recDelAsk=null;
+function recCard(){
+  const R=S.meta.rec, far=(()=>{const a=new Date(); a.setDate(a.getDate()+400); return ymd(a);})();
+  let h='<div class="card"><h2>Repeating entries</h2><p class="muted small" style="margin:4px 0 8px">Bills and top-ups that repeat on their own. They do not count toward your daily limit.</p>';
+  if(!R.length) return h+'<div class="muted small">Nothing repeats yet. In the + screen, pick Daily, Weekly or Monthly under Repeats.</div></div>';
+  h+=R.map(r=>{
+    const nx=occ(r,far).find(k=>k>(r.last||'')), ask=recDelAsk===r.id;
+    return '<div class="txrow" style="grid-template-columns:12px minmax(0,1fr) auto"><span class="dot" style="background:'+(r.t==='e'?catColor(r.c):'var(--good)')+'"></span><div style="min-width:0"><div class="nm" style="font-weight:600;overflow-wrap:anywhere">'+esc(r.c)+(r.paused?' <span class="pill warn">Paused</span>':'')+'</div><div class="small muted">'+FREQ[r.freq]+(r.paused?'':nx?' · next '+dlabel(nx):'')+'</div></div><div class="num" style="font-weight:700;'+(r.t==='i'?'color:var(--good)':'')+'">'+(r.t==='i'?'+':'')+fmt(r.a)+'</div></div>'+
+      '<div class="row" style="justify-content:flex-end;padding-bottom:10px"><button class="btn ghost" data-act="recPause" data-id="'+r.id+'" style="min-height:40px;padding:0 14px">'+(r.paused?'Resume':'Pause')+'</button><button class="btn danger" data-act="recDel" data-id="'+r.id+'" style="min-height:40px;padding:0 14px">'+(ask?'Tap again to stop':'Stop')+'</button></div>';
+  }).join('')+'</div>';
+  return h;
+}
+
+/* ---------- category detail ---------- */
+function openDetail(cat){
+  const E=all().filter(x=>x.t==='e'&&x.c===cat&&inPeriod(x,period)), tot=r2(E.reduce((a,x)=>a+x.a,0));
+  $('#panelDetail').innerHTML='<div class="grab"></div><div class="between"><div style="min-width:0"><div class="muted small">'+esc(periodName[period])+'</div><h2 style="overflow-wrap:anywhere">'+esc(cat)+'</h2></div><div class="num" style="font-size:26px">'+fmt(tot)+'</div></div>'+(E.length?sortTx(E).map(x=>txRow(x,true)).join(''):'<div class="empty">No entries '+periodName[period]+'.</div>')+'<button class="btn ghost" data-act="closeSheets">Close</button>';
+  $('#sheetDetail').hidden=false; detailCat=cat;
+}
+let detailCat=null;
+
+/* ---------- reports ---------- */
+let R={k:'month',from:'',to:''};
+function rangeOf(){
+  const now=new Date(), t=today(); let f,to;
+  if(R.k==='month'){f=t.slice(0,7)+'-01'; to=t;}
+  else if(R.k==='last'){const a=new Date(now.getFullYear(),now.getMonth()-1,1), b=new Date(now.getFullYear(),now.getMonth(),0); f=ymd(a); to=ymd(b);}
+  else if(R.k==='30'){const a=new Date(); a.setDate(a.getDate()-29); f=ymd(a); to=t;}
+  else{f=R.from||t.slice(0,7)+'-01'; to=R.to||t; if(f>to){const x=f; f=to; to=x;}}
+  return {f:f,to:to};
+}
+function reportData(){
+  const r=rangeOf(), A=all().filter(x=>x.d>=r.f&&x.d<=r.to), E=A.filter(x=>x.t==='e');
+  const map={}; E.forEach(x=>{const o=map[x.c]||(map[x.c]={n:x.c,t:0,c:0}); o.t=r2(o.t+x.a); o.c++;});
+  return {r:r,A:A,E:E,spent:sum(A,'e'),inc:sum(A,'i'),cats:Object.values(map).sort((a,b)=>b.t-a.t)};
+}
+let dl=null;
+function renderReports(){
+  const D=reportData(), h=[];
+  h.push('<div class="card"><h2>Expense receipt</h2><p class="muted small" style="margin:4px 0 12px">Pick a period, check it, then download.</p><div class="chips" role="group" aria-label="Range">'+[['month','This month'],['last','Last month'],['30','Last 30 days'],['custom','Custom']].map(a=>'<button data-act="range" data-k="'+a[0]+'" aria-pressed="'+(R.k===a[0])+'">'+a[1]+'</button>').join('')+'</div>');
+  if(R.k==='custom') h.push('<div class="grid2" style="margin-top:12px"><div class="field"><label for="rFrom">From</label><input type="date" id="rFrom" value="'+D.r.f+'" max="'+today()+'"></div><div class="field"><label for="rTo">To</label><input type="date" id="rTo" value="'+D.r.to+'" max="'+today()+'"></div></div>');
+  h.push('<div class="muted small" style="margin-top:12px">'+dlong(D.r.f)+' to '+dlong(D.r.to)+'</div></div>');
+  h.push('<div class="card"><div class="kpis"><div class="kpi"><b class="num">'+fmt(D.spent)+'</b><span>Spent</span></div><div class="kpi"><b class="num">'+fmt(D.inc)+'</b><span>Money added</span></div><div class="kpi"><b class="num">'+D.E.length+'</b><span>Expenses</span></div></div>');
+  if(D.cats.length){h.push('<h3 style="margin:16px 0 4px">By category</h3><div class="list">'+D.cats.map(c=>'<div class="item"><span class="dot" style="background:'+catColor(c.n)+'"></span><div><div class="nm">'+esc(c.n)+'</div><div class="sub">'+c.c+(c.c===1?' entry':' entries')+' · '+Math.round(c.t/D.spent*100)+'%</div></div><div class="amt">'+fmt(c.t)+'</div></div>').join('')+'</div>');}
+  else h.push('<div class="empty">No expenses in this period.</div>');
+  h.push('</div>');
+  h.push('<div class="card"><h3>Download</h3><div class="row" style="margin-top:10px"><button class="btn" data-act="pdf" style="flex:1" '+(D.A.length&&window.jspdf?'':'disabled')+'>PDF receipt</button><button class="btn ghost" data-act="csv" style="flex:1" '+(D.A.length?'':'disabled')+'>CSV</button></div><div class="small muted" id="dlMsg" style="margin-top:8px">'+esc(dl||'')+'</div></div>');
+  if(D.A.length){
+    let last=''; const out=[]; sortTx(D.A).forEach(x=>{ if(x.d!==last){last=x.d; out.push('<div class="dayhead">'+dlabel(x.d)+'</div>');} out.push(txRow(x,false)); });
+    h.push('<div class="card"><h3>All entries</h3>'+out.join('')+'</div>');
+  }
+  $('#v-reports').innerHTML=h.join('');
+}
+function csvCell(v){let s=String(v); if(/^[=+\-@]/.test(s)) s="'"+s; return '"'+s.replace(/"/g,'""')+'"';}
+const MIME={csv:'text/csv',pdf:'application/pdf',json:'application/json'};
+async function deliver(name,data){
+  const blob=new Blob([data],{type:MIME[name.split('.').pop()]||'application/octet-stream'});
+  const C=window.Capacitor;
+  if(C&&C.isNativePlatform&&C.isNativePlatform()){
+    const FS=C.registerPlugin('Filesystem'), SH=C.registerPlugin('Share');
+    const b64=await new Promise((res,rej)=>{const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=()=>rej(r.error); r.readAsDataURL(blob);});
+    const f=await FS.writeFile({path:name,data:b64,directory:'CACHE'});
+    await SH.share({title:name,url:f.uri,dialogTitle:'Save or share'});
+    return;
+  }
+  const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+async function saveFile(name,data){
+  try{await deliver(name,data); dl='Saved '+name;}
+  catch(e){dl=(e&&e.name==='AbortError')?'Cancelled.':'Could not save the file ('+((e&&e.message)||'error')+').';}
+  const m=$('#dlMsg'); if(m) m.textContent=dl;
+}
+function exportCsv(){
+  const D=reportData(), rows=[['Date','Type','Category','Method','Note','Amount']];
+  sortTx(D.A).reverse().forEach(x=>rows.push([x.d,x.t==='e'?'Expense':'Income',x.c,x.m?METH[x.m]:'',x.n||'',x.a]));
+  rows.push([]); rows.push(['Total spent','','','','',D.spent]); rows.push(['Money added','','','','',D.inc]);
+  const csv='﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
+  saveFile('pocket-ledger_'+D.r.f+'_to_'+D.r.to+'.csv',csv);
+}
+function exportPdf(){
+  if(!window.jspdf){dl='PDF tools did not load. Try the CSV.'; renderReports(); return;}
+  const D=reportData(), doc=new window.jspdf.jsPDF({unit:'pt',format:'a4'}), W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight(), mx=48;
+  const safe=s=>String(s).replace(/[^\x20-\x7E]/g,'?'), money=n=>(n<0?'-':'')+'Rs. '+Math.abs(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  let y=60;
+  const need=h=>{if(y+h>H-56){doc.addPage(); y=56;}};
+  doc.setFont('helvetica','bold'); doc.setFontSize(20); doc.text('Pocket Ledger',mx,y); y+=22;
+  doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(90); doc.text('Expense receipt',mx,y); y+=15;
+  doc.text('Period: '+dlong(D.r.f)+' to '+dlong(D.r.to),mx,y); y+=15; doc.text('Generated: '+dlong(today()),mx,y); y+=24; doc.setTextColor(20);
+  doc.setFont('helvetica','bold'); doc.setFontSize(12);
+  doc.text('Total spent: '+money(D.spent),mx,y); y+=16; doc.text('Money added: '+money(D.inc),mx,y); y+=16; doc.text('Expenses: '+D.E.length,mx,y); y+=28;
+  doc.setFontSize(13); doc.text('By category',mx,y); y+=8; doc.setDrawColor(200); doc.line(mx,y,W-mx,y); y+=16; doc.setFontSize(11);
+  D.cats.forEach(c=>{need(18); doc.setFont('helvetica','normal'); doc.text(safe(c.n)+' ('+c.c+')',mx,y); doc.text(Math.round(c.t/D.spent*100)+'%',W-mx-110,y,{align:'right'}); doc.text(money(c.t),W-mx,y,{align:'right'}); y+=17;});
+  if(!D.cats.length){doc.setFont('helvetica','normal'); doc.text('No expenses in this period.',mx,y); y+=17;}
+  y+=14; need(40); doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text('All entries',mx,y); y+=8; doc.line(mx,y,W-mx,y); y+=16; doc.setFontSize(10);
+  sortTx(D.A).reverse().forEach(x=>{need(16); doc.setFont('helvetica','normal'); doc.text(x.d,mx,y); doc.text(safe(x.c).slice(0,22),mx+74,y); doc.text(safe((x.m?'['+METH[x.m]+'] ':'')+(x.n||'')).slice(0,38),mx+190,y); doc.text((x.t==='i'?'+ ':'')+money(x.a),W-mx,y,{align:'right'}); y+=15;});
+  saveFile('pocket-ledger_'+D.r.f+'_to_'+D.r.to+'.pdf',doc.output('arraybuffer'));
+}
+
+/* ---------- insights (rules that run on this device, no AI model involved) ---------- */
+function analyze(){
+  const now=new Date(), td=today(), mk=td.slice(0,7), lim=S.meta.limit, A=all(), E=A.filter(x=>x.t==='e');
+  const mE=E.filter(x=>x.d.slice(0,7)===mk), spent=sum(mE.map(x=>x).length?mE:[], 'e')||r2(mE.reduce((a,x)=>a+x.a,0));
+  const income=r2(A.filter(x=>x.t==='i'&&x.d.slice(0,7)===mk).reduce((a,x)=>a+x.a,0));
+  const byDay={}; mE.filter(x=>!x.r).forEach(x=>{byDay[x.d]=r2((byDay[x.d]||0)+x.a);});
+  const days=Object.keys(byDay), over=days.filter(d=>lim>0&&byDay[d]>lim);
+  const limitScore=days.length?100*(1-over.length/days.length):null;
+  const score=scoreOf(limitScore,spent,income);
+  const cm={}; mE.forEach(x=>{const o=cm[x.c]||(cm[x.c]={n:x.c,t:0,c:0}); o.t=r2(o.t+x.a); o.c++;});
+  const cats=Object.values(cm).sort((a,b)=>b.t-a.t);
+  const F=[];
+  if(E.length<3) F.push({tone:'info',title:'Not enough data yet',text:'Add a few more expenses and this page will start spotting patterns, like which category eats your money.'});
+  else{
+    if(over.length){const worst=over.slice().sort((a,b)=>byDay[b]-byDay[a])[0]; F.push({tone:'bad',title:'Over your limit on '+over.length+' of '+days.length+' days',text:'Worst day was '+dlabel(worst)+' at '+fmt(byDay[worst])+' against a '+fmt(lim)+' limit. Before a big spend day, check what is already gone.'});}
+    if(cats.length&&spent>0){const t=cats[0], sh=t.t/spent; if(sh>=0.35&&t.c>=2) F.push({tone:'warn',title:t.n+' is '+Math.round(sh*100)+'% of your spending',text:fmt(t.t)+' this month. Cutting it by a fifth would save about '+fmt(Math.round(t.t*0.2))+' a month.'});}
+    const sm=cats.filter(c=>c.c>=6&&c.t/c.c<150).sort((a,b)=>b.t-a.t)[0];
+    if(sm) F.push({tone:'warn',title:'Small '+sm.n+' buys are adding up',text:sm.c+' purchases averaging '+fmt(r2(sm.t/sm.c))+' came to '+fmt(sm.t)+'. Set a daily cap for '+sm.n+' in the Limits tab.'});
+    const ms=cats.find(c=>/^misc/i.test(c.n)); if(ms&&spent>0&&ms.t/spent>=0.2) F.push({tone:'warn',title:'Miscellaneous is '+Math.round(ms.t/spent*100)+'% of spending',text:'Money with no label is hard to control. Give those entries a real category or a note.'});
+    const d7=n=>{const a=new Date(); a.setDate(a.getDate()-n); return ymd(a);};
+    const l7=r2(E.filter(x=>x.d>d7(7)&&x.d<=td).reduce((a,x)=>a+x.a,0)), p7=r2(E.filter(x=>x.d>d7(14)&&x.d<=d7(7)).reduce((a,x)=>a+x.a,0));
+    if(p7>0&&l7>p7*1.2) F.push({tone:'warn',title:'Spending is up '+Math.round((l7/p7-1)*100)+'% on last week',text:fmt(l7)+' in the last 7 days versus '+fmt(p7)+' in the 7 days before.'});
+    const dom=now.getDate(), dim=daysIn(now.getFullYear(),now.getMonth());
+    if(dom>=3&&spent>0){const proj=Math.round(spent/dom*dim);
+      if(income>0&&proj>income) F.push({tone:'bad',title:'On pace to overspend your income',text:'At this rate you will spend about '+fmt(proj)+' by month end, which is '+fmt(proj-income)+' more than the '+fmt(income)+' you added this month.'});
+      else F.push({tone:'info',title:'Month-end forecast: about '+fmt(proj),text:income>0?'That is '+Math.round(proj/income*100)+'% of the '+fmt(income)+' you added this month.':'Add your income for this month to compare.'});}
+    if(income>0){const sug=Math.max(10,Math.round(income*0.8/dim/10)*10); if(Math.abs(sug-lim)>=lim*0.15) F.push({tone:'info',title:'A limit that keeps 20% saved: '+fmt(sug)+' a day',text:'Based on '+fmt(income)+' added this month. Your limit is '+fmt(lim)+'. Change it in the Limits tab.'});}
+    const wd=[0,0,0,0,0,0,0], wn=[0,0,0,0,0,0,0], seen={};
+    E.forEach(x=>{const w=dparse(x.d).getDay(); wd[w]+=x.a; if(!seen[x.d]){seen[x.d]=1; wn[w]++;}});
+    if(Object.keys(seen).length>=10){const avg=wd.map((v,i)=>wn[i]?v/wn[i]:0), top=avg.indexOf(Math.max.apply(null,avg)), ov=E.reduce((a,x)=>a+x.a,0)/Object.keys(seen).length;
+      if(avg[top]>ov*1.4) F.push({tone:'info',title:'You spend most on '+DAYS[top]+'s',text:'About '+fmt(Math.round(avg[top]))+' on a typical '+DAYS[top]+' versus '+fmt(Math.round(ov))+' across all days.'});}
+    if(!F.length||F.every(f=>f.tone==='info')) F.unshift({tone:'good',title:'No red flags this month',text:'You are inside your limits and no single category dominates. Keep it up.'});
+  }
+  return {score:score,limitScore:limitScore,spent:spent,income:income,cats:cats,F:F,days:days.length};
+}
+function renderInsights(){
+  const a=analyze(), lim=S.meta.limit, td=today(); let h=weekFull();
+  if(a.score==null) h+='<div class="card"><h2>Saving level</h2><p class="muted">Add some spending this month and your saving level shows up here.</p></div>';
+  else{
+    const lv=levelOf(a.score), C=2*Math.PI*42;
+    h+='<div class="card"><div class="ring-wrap"><svg viewBox="0 0 100 100" width="110" height="110" role="img" aria-label="Saving score '+a.score+' out of 100"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--surface2)" stroke-width="10"/><circle cx="50" cy="50" r="42" fill="none" stroke="var(--'+lv.c+')" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+(C*(1-a.score/100)).toFixed(1)+'" transform="rotate(-90 50 50)"/><text x="50" y="56" text-anchor="middle" font-size="26" font-weight="700" style="fill:var(--fg);font-family:var(--font-display)">'+a.score+'</text></svg><div><div class="muted small">Saving level this month</div><h2 style="font-size:24px">'+lv.t+'</h2><div class="muted small" style="margin-top:4px">'+(a.income>0?'Half from days inside your limit, half from how much of your '+fmt(a.income)+' you kept.':'Based on days inside your limit. Add income to include savings.')+'</div></div></div></div>';
+  }
+  if(a.cats.length){
+    const tot=a.cats.reduce((s,c)=>s+c.t,0);
+    h+='<div class="card"><h2>Where the money goes</h2><div class="list" style="margin-top:6px">'+a.cats.slice(0,6).map(c=>'<div class="item"><span class="dot" style="background:'+catColor(c.n)+'"></span><div style="min-width:0"><div class="nm">'+esc(c.n)+'</div><div class="share"><i style="width:'+Math.round(c.t/tot*100)+'%;background:'+catColor(c.n)+'"></i></div></div><div class="amt">'+fmt(c.t)+' <span class="muted small" style="font-weight:400">'+Math.round(c.t/tot*100)+'%</span></div></div>').join('')+'</div></div>';
+  }
+  const E=all().filter(x=>x.t==='e'), vals=[]; for(let i=6;i>=0;i--){const d=new Date(); d.setDate(d.getDate()-i); const k=ymd(d); vals.push({k:k,w:DAYS[d.getDay()][0],v:r2(E.filter(x=>x.d===k&&!x.r).reduce((s,x)=>s+x.a,0))});}
+  const mx=Math.max(lim*1.15,Math.max.apply(null,vals.map(x=>x.v))*1.1,1), ly=120-lim/mx*100;
+  h+='<div class="card"><h2>Last 7 days</h2><div class="scroll-x"><svg viewBox="0 0 320 150" width="100%" role="img" aria-label="Daily spending for the last seven days against your limit"><line x1="6" y1="120" x2="256" y2="120" stroke="var(--line)"/>'+vals.map((x,i)=>{const hh=x.v/mx*100, bx=12+i*36; return '<rect x="'+bx+'" y="'+(120-hh).toFixed(1)+'" width="24" height="'+Math.max(hh,x.v>0?2:0).toFixed(1)+'" rx="5" fill="'+(lim>0&&x.v>lim?'var(--bad)':'var(--accent)')+'"/>'+(x.v>0?'<text x="'+(bx+12)+'" y="'+(116-hh).toFixed(1)+'" text-anchor="middle" font-size="10">'+Math.round(x.v)+'</text>':'')+'<text x="'+(bx+12)+'" y="138" text-anchor="middle" font-size="11">'+x.w+'</text>';}).join('')+'<line x1="6" y1="'+ly.toFixed(1)+'" x2="256" y2="'+ly.toFixed(1)+'" stroke="var(--warn)" stroke-dasharray="4 4"/><text x="260" y="'+(ly+4).toFixed(1)+'" font-size="11" style="fill:var(--warn)">limit '+Math.round(lim)+'</text></svg></div></div>';
+  h+=payCard(); h+='<div class="find"><h2 style="padding:0 2px">What to watch</h2>'+a.F.map(f=>'<div class="banner '+f.tone+'">'+svg(f.tone==='good'||f.tone==='info'?'check':'warn')+'<div>'+esc(f.title)+'<p>'+esc(f.text)+'</p></div></div>').join('')+'</div><p class="muted small" style="margin:0 2px">These checks run on your phone using simple rules, so your numbers never leave your account.</p>';
+  $('#v-insights').innerHTML=h;
+}
+
+/* ---------- limits / settings ---------- */
+function renderPrefs(){
+  const c=S.meta.caps; let h='';
+  h+='<div class="card"><h2>Daily spending limit</h2><p class="muted small" style="margin:4px 0 12px">You get a warning when a day goes over this. Nothing is ever blocked.</p><div class="field"><label for="limIn">Limit per day (₹)</label><input type="number" id="limIn" inputmode="decimal" min="0" step="10" value="'+S.meta.limit+'"></div></div>';
+  h+='<div class="card"><h2>Category caps</h2><p class="muted small" style="margin:4px 0 12px">Optional daily cap per category. Leave blank for no cap.</p><div class="list">'+S.meta.cats.map((x,i)=>'<div class="item" style="grid-template-columns:12px minmax(0,1fr) 110px 44px"><span class="dot" style="background:'+catColor(x.n)+'"></span><label for="cap'+i+'" class="nm">'+esc(x.n)+'</label><input type="number" id="cap'+i+'" data-cat="'+esc(x.n)+'" inputmode="decimal" min="0" placeholder="No cap" value="'+(c[x.n]||'')+'"><button class="rm" data-act="delCat" data-n="'+esc(x.n)+'" aria-label="Remove '+esc(x.n)+' from the list">'+svg('x')+'</button></div>').join('')+'</div></div>';
+  h+=recCard(); h+='<div class="card"><h2>Privacy</h2><div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn ghost" data-act="changePin">Change PIN</button><button class="btn ghost" data-act="lockNow">Lock now</button>'+(bioOK?(bioId()?'<button class="btn ghost" data-act="bioOff">Turn off fingerprint</button>':'<button class="btn ghost" data-act="bioOn">Turn on fingerprint</button>'):'')+'</div><p class="muted small" style="margin:10px 0 0">'+esc(bioMsg||(bioOK?'Fingerprint unlock works on this phone only. Your PIN always stays as the backup.':'Fingerprint unlock needs a phone with a fingerprint or face sensor, and a browser that allows it on this page.'))+'</p></div>';
+  h+='<div class="card"><h2>Your data</h2><p class="muted small" style="margin:4px 0 12px">'+({local:'Saved on this phone only. Use the backup button now and then, because clearing app data erases it.',syncing:'Syncing with your account…',saved:'Saved to your account and cached on this device.',error:'Could not reach your account. Everything is safe on this device and will sync when it can.'}[syncState])+'</p><div class="row" style="flex-wrap:wrap"><button class="btn ghost" data-act="backup">Download backup (JSON)</button><button class="btn danger" data-act="wipe">'+(wipeAsk?'Tap again to erase everything':'Erase all entries')+'</button></div><div class="small muted" id="dlMsg2" style="margin-top:8px">'+esc(dl||'')+'</div></div>';
+  $('#v-prefs').innerHTML=h;
+}
+let wipeAsk=false;
+async function backup(){
+  try{await deliver('pocket-ledger-backup_'+today()+'.json',JSON.stringify({meta:Object.assign({},S.meta,{pin:null}),months:S.months},null,1)); dl='Backup saved.';}
+  catch(e){dl=(e&&e.name==='AbortError')?'Cancelled.':'Could not save the backup ('+((e&&e.message)||'error')+').';}
+  renderPrefs();
+}
+
+/* ---------- events ---------- */
+function renderAll(){
+  document.querySelectorAll('.view').forEach(v=>{v.hidden=v.id!=='v-'+view;});
+  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-current',b.dataset.view===view?'page':'false'));
+  ({home:renderHome,reports:renderReports,insights:renderInsights,prefs:renderPrefs})[view]();
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');
+  if(!t){ if(e.target.classList&&e.target.classList.contains('wrap')) closeSheets(); return; }
+  const a=t.dataset.act;
+  if(a==='view'){view=t.dataset.view; wipeAsk=false; dl=null; renderAll(); window.scrollTo(0,0);}
+  else if(a==='openPlus') openPlus(t.dataset.mode);
+  else if(a==='closeSheets'){closeSheets();}
+  else if(a==='mode'){calc.mode=t.dataset.mode; renderPlus();}
+  else if(a==='meth'){calc.method=t.dataset.m; renderPlus();}
+  else if(a==='rep'){calc.rep=t.dataset.r; if(calc.rep!=='once'&&calc.date<today()) calc.date=today(); renderPlus();}
+  else if(a==='recPause'){const r=S.meta.rec.find(x=>x.id===t.dataset.id); if(r){r.paused=!r.paused; if(!r.paused) r.last=occ(r,today()).pop()||''; touch('meta'); renderPrefs();}}
+  else if(a==='recDel'){const id=t.dataset.id; if(recDelAsk===id){S.meta.rec=S.meta.rec.filter(x=>x.id!==id); recDelAsk=null; touch('meta'); toast('Stopped. Past entries stay.');} else recDelAsk=id; renderPrefs();}
+  else if(a==='splitUp'){calc.split=Math.min(10,calc.split+1); renderPlus();}
+  else if(a==='splitDn'){calc.split=Math.max(1,calc.split-1); renderPlus();}
+  else if(a==='newGoal') openGoal(null);
+  else if(a==='goal') openGoal(t.dataset.id);
+  else if(a==='gWithdraw') goalMove(t.dataset.id,-1);
+  else if(a==='gDel') goalDelete(t.dataset.id);
+  else if(a==='bio') bioUnlock();
+  else if(a==='bioOn') bioEnroll();
+  else if(a==='bioOff'){try{localStorage.removeItem(BIOK);}catch(er){} bioMsg='Fingerprint unlock is off.'; renderPrefs();}
+  else if(a==='key'){calc.expr=pressKey(calc.expr,t.dataset.k); updateDisp();}
+  else if(a==='send') send();
+  else if(a==='backToKeys'){calc.step='keys'; renderPlus();}
+  else if(a==='pick') commit(t.dataset.n);
+  else if(a==='again'){const m=calc.mode; calc=newCalc(m); renderPlus();}
+  else if(a==='pin') pinKey(t.dataset.k);
+  else if(a==='forgot'){ if(L.forgot) resetAll(); else {L.forgot=true; renderLock();} }
+  else if(a==='cancelPin'){L.cancelable=false; L.mode='verify'; L.entry=''; $('#lock').hidden=true;}
+  else if(a==='lockNow') lockNow();
+  else if(a==='changePin') startPinChange();
+  else if(a==='period'){period=t.dataset.p; renderHome();}
+  else if(a==='detail') openDetail(t.dataset.c);
+  else if(a==='rm'){
+    const id=t.dataset.id;
+    if(pendingDel===id){pendingDel=null; delTx(id); toast('Entry removed'); renderAll(); if(!$('#sheetDetail').hidden&&detailCat) openDetail(detailCat);}
+    else{pendingDel=id; renderAll(); if(!$('#sheetDetail').hidden&&detailCat) openDetail(detailCat); setTimeout(()=>{if(pendingDel===id){pendingDel=null; renderAll();}},3000);}
+  }
+  else if(a==='range'){R.k=t.dataset.k; renderReports();}
+  else if(a==='pdf') exportPdf();
+  else if(a==='csv') exportCsv();
+  else if(a==='delCat'){S.meta.cats=S.meta.cats.filter(x=>x.n!==t.dataset.n); delete S.meta.caps[t.dataset.n]; touch('meta'); renderPrefs(); toast('Removed from the picker. Old entries stay.');}
+  else if(a==='backup') backup();
+  else if(a==='wipe'){ if(wipeAsk){wipeAsk=false; const pin=S.meta.pin; for(const k in S.months){S.months[k]=[]; touch('m-'+k);} toast('All entries erased'); renderAll();} else {wipeAsk=true; renderPrefs(); setTimeout(()=>{if(wipeAsk){wipeAsk=false; if(view==='prefs') renderPrefs();}},4000);} }
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='txNote'&&calc) calc.note=e.target.value;
+  if(e.target.id==='txDate'&&calc) calc.date=e.target.value;
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='txDate'&&calc){calc.date=t.value||today();}
+  if(t.id==='limIn'){const v=parseFloat(t.value); if(v>=0){S.meta.limit=r2(v); touch('meta'); toast('Daily limit saved');} else t.value=S.meta.limit;}
+  if(t.dataset&&t.dataset.cat!==undefined&&t.id&&t.id.indexOf('cap')===0){const v=parseFloat(t.value); if(v>0) S.meta.caps[t.dataset.cat]=r2(v); else delete S.meta.caps[t.dataset.cat]; touch('meta'); toast('Cap saved');}
+  if(t.id==='rFrom'){R.from=t.value; renderReports();}
+  if(t.id==='rTo'){R.to=t.value; renderReports();}
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id==='newForm'){e.preventDefault(); commit($('#newName').value);}
+  if(e.target.id==='goalNew'){e.preventDefault(); goalCreate($('#gName').value,parseFloat($('#gTarget').value));}
+  if(e.target.id==='goalAmt'){e.preventDefault(); goalMove(e.target.dataset.id,1);}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&(!$('#sheetPlus').hidden||!$('#sheetDetail').hidden)) closeSheets();
+  if(!$('#lock').hidden&&/^[0-9]$/.test(e.key)) pinKey(e.key);
+  else if(!$('#lock').hidden&&e.key==='Backspace') pinKey('back');
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hiddenAt=Date.now();}
+  else if(unlocked&&hiddenAt&&Date.now()-hiddenAt>30000){lockNow();}
+  else if(unlocked){if(runRecurring(true)) renderAll();}
+});
+
+/* ---------- boot ---------- */
+$('#icLock').innerHTML=svg('lock'); $('#icHome').innerHTML=svg('home'); $('#icReports').innerHTML=svg('reports');
+$('#icPlus').innerHTML=svg('plus'); $('#icInsights').innerHTML=svg('insights'); $('#icPrefs').innerHTML=svg('prefs');
+L.mode=S.meta.pin?'verify':'wait';
+showLock();
+initDb();
+setTimeout(settleDb,2500);
+bioCheck();
+try{if(navigator.storage&&navigator.storage.persist) navigator.storage.persist();}catch(e){}
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
+})();
+</script>
+
+</body>
+</html>
